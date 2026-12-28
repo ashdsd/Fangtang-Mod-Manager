@@ -6,7 +6,7 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <AssemblyName>FangtangWorkshop</AssemblyName>
-    <Version>0.1.1</Version>
+    <Version>0.1.2</Version>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
     <SelfContained>true</SelfContained>
     <PublishSingleFile>true</PublishSingleFile>
@@ -19,4 +19,11 @@
     <ApplicationIcon>workshop.ico</ApplicationIcon>
   </PropertyGroup>
   <ItemGroup><EmbeddedResource Include="catalog.json"/><EmbeddedResource Include="public.key"/><EmbeddedResource Include="workshop.ico"/></ItemGroup>
+  <Target Name="BuildKraken" BeforeTargets="PrepareForBuild">
+    <Exec Command="cargo build --locked --release --manifest-path decoder/Cargo.toml --target-dir decoder/target"/>
+  </Target>
+  <ItemGroup>
+    <EmbeddedResource Include="decoder/NOTICES.txt" LogicalName="Workshop.NOTICES.txt"/>
+    <EmbeddedResource Include="decoder/target/release/ftkraken.exe" LogicalName="Workshop.ftkraken.exe"/>
+  </ItemGroup>
 </Project>

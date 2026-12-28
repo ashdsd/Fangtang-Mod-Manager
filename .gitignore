@@ -9,3 +9,4 @@ obj/
 *.zip
 *.dll
 *.pdb
+decoder/target/

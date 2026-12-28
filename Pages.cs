@@ -183,13 +183,7 @@ partial class Workshop{
         body.Children.Add(Card(Split(Label("游戏目录",env.Found?prefs.Game:"尚未定位"),Btn("重新检测",()=>{var path=Detect();if(path!="")prefs=prefs with{Game=path};Persist();}),Btn("浏览",PickGame))));
         body.Children.Add(Card(Label("运行环境    ·    UE4SS "+(env.Loader?"已检测":"未检测")+"    /    BaseMod "+(env.Base?"已启用":"未启用"),
             "工坊不包含前置模组。请单独安装 UE4SS 和 BaseMod，确认 Mods/BaseMod/Scripts/main.lua 存在，并在 Mods/mods.txt 启用 BaseMod。")));
-        body.Children.Add(Card(Split(Label("数字仓本地解压库",prefs.Oodle==""?"首次生成补丁时需要可信的 x64 Oodle 库。已有匹配资源可直接复用。":prefs.Oodle),Btn("选择 DLL",()=>{
-            var pick=new OpenFileDialog{Filter="Oodle 解压库|*.dll"};
-            if(pick.ShowDialog()==true&&Ask("工坊将加载此 DLL 执行本地解压。请仅选择自己有权使用且来源可信的文件。\n"+pick.FileName)){
-                prefs=prefs with{Oodle=pick.FileName};Persist();
-            }
-        }))));
         body.Children.Add(Card(Split(Label("本地数据","缓存、安装记录、文件回滚副本和存档备份。"),Btn("打开目录",()=>{Directory.CreateDirectory(Home);Open(Home);}))));
-        body.Children.Add(Card(Split(Label("方糖工坊  v"+Core.Version,"MIT 开源   ·   "+online),Btn("源代码",()=>Open(Repo)),Btn("模组发布页",()=>Open("https://github.com/ashdsd/Fangtang-Mods/releases")))));
+        body.Children.Add(Card(Split(Label("方糖工坊  v"+Core.Version,"MIT 开源   ·   "+online),Btn("许可",()=>{var file=Path.Combine(Home,"NOTICES.txt");Write(file,Resource("NOTICES.txt"));Open(file);}),Btn("源代码",()=>Open(Repo)),Btn("模组发布页",()=>Open("https://github.com/ashdsd/Fangtang-Mods/releases")))));
     }
 }

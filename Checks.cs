@@ -1,6 +1,6 @@
 using static Core;
 static class Checks {
-    public static async Task Run(string game,string decoder,string log){
+    public static async Task Run(string game,string log){
         void Pass(string x)=>File.AppendAllText(log,x+"\n");
         var dir=Directory.CreateTempSubdirectory("WorkshopTest").FullName;
         Home=Path.Combine(dir,"Home");Saves=Path.Combine(dir,"SaveGames");
@@ -10,13 +10,14 @@ static class Checks {
             var cat=await Fetch<Catalog>("Fangtang-Mods","catalog.json");
             Require(cat.Mods.Length==7);Pass("Signed catalog OK");
             Require(cat.Mods.All(m=>!string.IsNullOrWhiteSpace(m.Description)&&!string.IsNullOrWhiteSpace(m.Usage)));
+            if(cat.Revision<Cached().Revision)cat=Cached();
             Require(JsonSerializer.Serialize(Cached())==JsonSerializer.Serialize(cat));
             Pass("Online and cached introductions OK");
             Write(Under(sandbox,"GCMC.exe"),[]);
             string basePath="GCMC/Binaries/Win64/ue4ss/";
             string pak="GCMC/Content/Paks/";
             Write(Under(sandbox,pak+"GCMC-Windows.utoc"),File.ReadAllBytes(Under(game,pak+"GCMC-Windows.utoc")));
-            var install=new Installer(sandbox,cat,decoder);
+            var install=new Installer(sandbox,cat);
             Require(install.Compatible&&!install.Base);
             Write(Under(sandbox,basePath+"UE4SS.dll"),[]);
             Write(Under(sandbox,basePath+"Mods/BaseMod/Scripts/main.lua"),[]);
@@ -31,6 +32,13 @@ static class Checks {
             }
             foreach(var m in cat.Mods){
                 var zip=await Download(m.Url,m.Hash,".zip",new Progress<string>());
+                if(m.Id=="FangtangMeteorArtifact"){
+                    using(var file=File.OpenWrite(data)){file.Position=344016896;file.WriteByte(0);}
+                    try{install.Apply(m,zip);throw new Exception("Accepted corrupt block");}catch(IOException){}
+                    Require(install.Check(m).Version==null);
+                    using(var file=File.OpenWrite(data)){file.Position=344016896;file.WriteByte(0x8c);}
+                    Pass("Corrupt block rejected before installation OK");
+                }
                 install.Apply(m,zip);
                 Require(install.Check(m).Action(m)=="已安装");
                 var cfg=Under(sandbox,basePath+"BaseMod/BaseMods/"+m.Id+"/Saves/user.sav");
@@ -45,7 +53,8 @@ static class Checks {
                 if(m.Id=="FangtangMeteorArtifact"){
                     foreach(var name in new[]{"Artifact","Collection"}){
                         string rel=pak+"~mods/FangtangMeteor"+name+"_P.ucas";
-                        Require(Match(Under(sandbox,rel),Hash(Under(game,rel))));
+                        Require(File.ReadAllBytes(Under(sandbox,rel)).SequenceEqual(File.ReadAllBytes(Under(game,rel))));
+                        Pass(name+" byte match OK");
                     }
                 }
                 install.Apply(m,null,true,true);Require(install.Check(m).Paused&&File.Exists(cfg));

@@ -3,8 +3,8 @@ using static Core;
 class Program{
     [STAThread] static int Main(string[] args){
         try{
-            if(args.Length==4&&args[0]=="--check"){
-                Checks.Run(args[1],args[2],args[3]).GetAwaiter().GetResult();return 0;
+            if(args.Length==3&&args[0]=="--check"){
+                Checks.Run(args[1],args[2]).GetAwaiter().GetResult();return 0;
             }
             if(args.Length==3&&args[0]=="--replace"){
                 var path=Path.GetFullPath(args[2]);

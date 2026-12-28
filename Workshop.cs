@@ -46,7 +46,7 @@ partial class Workshop:Window{
     int page,filter;
     bool busy,refreshing;
     string online="正在检查更新";
-    Installer Env=>new(prefs.Game,cat,prefs.Oodle);
+    Installer Env=>new(prefs.Game,cat);
     const string Repo="https://github.com/ashdsd/Fangtang-Mod-Manager";
     public Workshop(){
         Title="方糖工坊";Width=1080;Height=780;MinWidth=890;MinHeight=610;
@@ -76,8 +76,6 @@ partial class Workshop:Window{
         DockPanel.SetDock(progress,Dock.Bottom);area.Children.Add(progress);
         area.Children.Add(scroll);scroll.Content=body;body.Margin=new Thickness(32,28,32,24);
         if(!Game(prefs.Game))prefs=prefs with{Game=Detect()};
-        var known=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),"Downloads","Output",".data","oodle-data-shared.dll");
-        if(prefs.Oodle==""&&Match(known,Installer.OodleHash))prefs=prefs with{Oodle=known};
         Loaded+=(_,_)=>{Refresh();Render();};
         Closing+=(_,e)=>{if(busy){e.Cancel=true;footer.Text="操作进行中，请等待完成后再退出。";}};
     }

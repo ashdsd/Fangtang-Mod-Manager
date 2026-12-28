@@ -12,9 +12,9 @@ record Mod(string Id,string Name,string Note,string Version,bool Base,string[] P
     string Description="",string Usage="",string Tip="");
 record Catalog(int Revision,string Game,string Toc,Mod[] Mods);
 record Update(string Version,string Hash,string Url);
-record Prefs(string Game="",string Oodle="");
+record Prefs(string Game="");
 static class Core {
-    public const string Version="0.1.1";
+    public const string Version="0.1.2";
     public static readonly string Local=Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
     public static string Home=Path.Combine(Local,"FangtangWorkshop");
     public static string Saves=Path.Combine(Local,"GCMC","Saved","SaveGames");

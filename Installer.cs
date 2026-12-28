@@ -1,11 +1,10 @@
-using System.Runtime.InteropServices;
 using static Core;
 
 record Installed(string Version,Dictionary<string,string> Files);
 record Status(string? Version,bool Broken=false,bool Paused=false){
     public string Action(Mod m)=>Paused?"启用":Version==null?"安装":Broken?"修复":System.Version.TryParse(Version,out var v)&&v<new System.Version(m.Version)?"更新":"已安装";
 }
-class Installer(string root,Catalog catalog,string dll){
+class Installer(string root,Catalog catalog){
     const string UE="GCMC/Binaries/Win64/ue4ss/";
     const string Pak="GCMC/Content/Paks/~mods/";
     static string Folder(Mod m)=>UE+"BaseMod/BaseMods/"+m.Id+"/";
@@ -48,40 +47,29 @@ class Installer(string root,Catalog catalog,string dll){
         if(record!=null&&record.Version==version)damaged|=record.Files.Any(x=>!Allowed(m,x.Key)||!Match(FileAt(x.Key),x.Value));
         return new(version??"未知版本",damaged);
     }
-    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
-    delegate nint Decode(byte[] input,nint size,[Out] byte[] output,nint length,int safe,int crc,int verbose,nint basePtr,nint limit,nint cb,nint context,nint mem,nint memSize,int phase);
-    public const string OodleHash="CBA19529D0A3B5EC9C630E95652AF01E123AE29A34A8A5F7507F5BCF23D9E82B";
     static string Digest(byte[] bytes)=>Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant();
     byte[] Generate(string name,JsonElement spec){
         var existing=FileAt(Pak+name);
         var destHash=spec[5].GetString()!;
         if(Match(existing,destHash))return File.ReadAllBytes(existing);
-        if(!File.Exists(dll)||!Path.IsPathFullyQualified(dll))throw new IOException("数字仓首次生成需要本地 Oodle 库。请到设置中选择可信的 64 位 DLL。");
-        var handle=NativeLibrary.Load(dll);
-        try{
-            var decode=Marshal.GetDelegateForFunctionPointer<Decode>(NativeLibrary.GetExport(handle,"OodleLZ_Decompress"));
-            using var source=File.OpenRead(FileAt("GCMC/Content/Paks/GCMC-Windows.ucas"));
-            using var decoded=new MemoryStream();
-            foreach(var block in spec[0].EnumerateArray()){
-                source.Position=block[0].GetInt64();
-                var bytes=new byte[block[1].GetInt32()];source.ReadExactly(bytes);
-                // Extra room for the decoder's documented output padding.
-                int count=block[2].GetInt32();
-                var raw=new byte[count+256];
-                if(decode(bytes,bytes.Length,raw,count,1,0,0,0,0,0,0,0,0,3)!=count)throw new IOException("本地资源解压失败");
-                decoded.Write(raw,0,count);
-            }
-            var data=decoded.ToArray().AsSpan(spec[1].GetInt32(),spec[2].GetInt32()).ToArray();
-            if(Digest(data)!=spec[3].GetString())throw new IOException("游戏资源版本不匹配");
-            using var output=new MemoryStream();
-            foreach(var op in spec[4].EnumerateArray()){
-                if(op.ValueKind==JsonValueKind.String)output.Write(Convert.FromHexString(op.GetString()!));
-                else output.Write(data,op[0].GetInt32(),op[1].GetInt32());
-            }
-            var result=output.ToArray();
-            if(Digest(result)!=destHash)throw new IOException("生成资源校验失败");
-            return result;
-        }finally{NativeLibrary.Free(handle);}
+        using var source=File.OpenRead(FileAt("GCMC/Content/Paks/GCMC-Windows.ucas"));
+        using var decoded=new MemoryStream();
+        foreach(var block in spec[0].EnumerateArray()){
+            source.Position=block[0].GetInt64();
+            var bytes=new byte[block[1].GetInt32()];source.ReadExactly(bytes);
+            var raw=Kraken.Decode(bytes,block[2].GetInt32());
+            decoded.Write(raw);
+        }
+        var data=decoded.ToArray().AsSpan(spec[1].GetInt32(),spec[2].GetInt32()).ToArray();
+        if(Digest(data)!=spec[3].GetString())throw new IOException("游戏资源版本不匹配");
+        using var output=new MemoryStream();
+        foreach(var op in spec[4].EnumerateArray()){
+            if(op.ValueKind==JsonValueKind.String)output.Write(Convert.FromHexString(op.GetString()!));
+            else output.Write(data,op[0].GetInt32(),op[1].GetInt32());
+        }
+        var result=output.ToArray();
+        if(Digest(result)!=destHash)throw new IOException("生成资源校验失败");
+        return result;
     }
     Dictionary<string,byte[]> Extract(Mod m,string path){
         if(!Match(path,m.Hash))throw new IOException("文件与发布索引不匹配");
