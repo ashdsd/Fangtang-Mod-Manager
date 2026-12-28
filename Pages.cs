@@ -30,7 +30,7 @@ partial class Workshop{
         if(page==0){
             var welcome=new StackPanel();
             welcome.Children.Add(Text("地渊珠宝匠",24,White,true));
-            var status=(!env.Found?"待定位":env.Compatible?"游戏 "+cat.Game:"未识别版本")+"    /    "+(env.Base?"BaseMod 已就绪":"BaseMod 未启用");
+            var status=(!env.Found?"待定位":env.Compatible?"游戏 "+cat.Game:"未识别版本")+(env.Base?"    /    BaseMod 已就绪":"");
             welcome.Children.Add(Text(status,14,"#E2EDFF"));
             var banner=Card(Split(welcome,Btn("管理模组",()=>Go(1))),Blue,25);
             body.Children.Add(banner);
@@ -85,6 +85,10 @@ partial class Workshop{
             if(s.Version!=null&&!s.Paused&&!s.Broken)controls.Add(Btn("停用",()=>Toggle(m,false)));
             var install=Btn(action=="已安装"?"重新安装":action,()=>{if(s.Paused)Toggle(m,true);else Change([m]);},action!="已安装");
             install.IsEnabled=env.Compatible&&(!m.Base||env.Base);
+            if(m.Base&&env.Found&&!env.Base){
+                ToolTipService.SetShowOnDisabled(install,true);
+                install.ToolTip=env.MissingBase+"。"+BaseHint;
+            }
             controls.Add(install);
             var panel=new StackPanel();
             panel.Children.Add(Split(info,controls.ToArray()));
@@ -182,7 +186,7 @@ partial class Workshop{
     void Settings(Installer env){
         body.Children.Add(Card(Split(Label("游戏目录",env.Found?prefs.Game:"尚未定位"),Btn("重新检测",()=>{var path=Detect();if(path!="")prefs=prefs with{Game=path};Persist();}),Btn("浏览",PickGame))));
         body.Children.Add(Card(Label("运行环境    ·    UE4SS "+(env.Loader?"已检测":"未检测")+"    /    BaseMod "+(env.Base?"已启用":"未启用"),
-            "工坊不包含前置模组。请单独安装 UE4SS 和 BaseMod，确认 Mods/BaseMod/Scripts/main.lua 存在，并在 Mods/mods.txt 启用 BaseMod。")));
+            env.Base?"前置模组已就绪。":BaseHint+"\n如已安装，请检查 Mods/BaseMod/Scripts/main.lua 和 Mods/mods.txt 中的 BaseMod 启用状态。")));
         body.Children.Add(Card(Split(Label("本地数据","缓存、安装记录、文件回滚副本和存档备份。"),Btn("打开目录",()=>{Directory.CreateDirectory(Home);Open(Home);}))));
         body.Children.Add(Card(Split(Label("方糖工坊  v"+Core.Version,"MIT 开源   ·   "+online),Btn("许可",()=>{var file=Path.Combine(Home,"NOTICES.txt");Write(file,Resource("NOTICES.txt"));Open(file);}),Btn("源代码",()=>Open(Repo)),Btn("模组发布页",()=>Open("https://github.com/ashdsd/Fangtang-Mods/releases")))));
     }

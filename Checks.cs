@@ -19,8 +19,16 @@ static class Checks {
             Write(Under(sandbox,pak+"GCMC-Windows.utoc"),File.ReadAllBytes(Under(game,pak+"GCMC-Windows.utoc")));
             var install=new Installer(sandbox,cat);
             Require(install.Compatible&&!install.Base);
+            void CheckHint(string missing){
+                try{install.Apply(cat.Mods.First(m=>m.Base),"unused.zip");throw new Exception("Missing prerequisite accepted");}
+                catch(IOException e){Require(e.Message.Contains(missing)&&e.Message.Contains("行光")&&e.Message.Contains("官方 QQ 群"));}
+            }
+            CheckHint("UE4SS");
             Write(Under(sandbox,basePath+"UE4SS.dll"),[]);
+            CheckHint("BaseMod");
             Write(Under(sandbox,basePath+"Mods/BaseMod/Scripts/main.lua"),[]);
+            CheckHint("BaseMod");
+            Pass("Missing UE4SS / absent or disabled BaseMod hints OK");
             Write(Under(sandbox,basePath+"Mods/BaseMod/enabled.txt"),[]);
             Require(install.Base);
             var data=Under(sandbox,pak+"GCMC-Windows.ucas");

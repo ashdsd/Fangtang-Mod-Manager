@@ -98,7 +98,7 @@ partial class Workshop:Window{
         if(page==0||page==1){
             if(!env.Found)body.Children.Add(Card(Split(Label("未找到游戏","请选择包含 GCMC.exe 的游戏根目录。"),Btn("选择目录",PickGame)), "#FFF3E3"));
             else if(!env.Compatible)body.Children.Add(Card(Label("当前游戏版本尚未适配","索引适用于 "+cat.Game+"。安装已暂停，存档管理仍可用。"),"#FFF3E3"));
-            else if(!env.Base)body.Children.Add(Card(Split(Label("请先安装 BaseMod","需先安装并启用 UE4SS 和 BaseMod。猫叫替换可独立安装。"),Btn("检测说明",()=>Go(3))),"#FFF3E3"));
+            if(env.Found&&!env.Base)body.Children.Add(Card(Split(Label(env.MissingBase,BaseHint+"猫叫替换可独立安装。"),Btn("检测说明",()=>Go(3))),"#FFF3E3"));
             Mods(env);
         }else if(page==2)SavePage();else Settings(env);
     }

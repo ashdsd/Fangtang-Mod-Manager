@@ -2,7 +2,7 @@
 
 适用于 Windows x64 的《地渊珠宝匠》方糖系列模组与存档管理器。当前索引针对 Steam 1.0.8。
 
-[下载 v0.1.2 公开测试版](https://github.com/ashdsd/Fangtang-Mod-Manager/releases/download/v0.1.2/FangtangWorkshop.exe) · [模组与更新索引](https://github.com/ashdsd/Fangtang-Mods)
+[下载 v0.1.3 公开测试版](https://github.com/ashdsd/Fangtang-Mod-Manager/releases/download/v0.1.3/FangtangWorkshop.exe) · [模组与更新索引](https://github.com/ashdsd/Fangtang-Mods)
 
 ## 使用
 
@@ -10,7 +10,7 @@
 2. 工坊会检查自身更新，检测 Steam 游戏目录、UE4SS 和 BaseMod，并同步模组列表。目录错误时在设置里选择包含 GCMC.exe 的文件夹。
 3. 模组管理页的「查看简介」可展开功能介绍、使用步骤和注意事项。启动或点击「检查更新」时从 GitHub 获取签名索引，断网时使用本地缓存或内置版本。
 4. 退出游戏，等 Steam 云同步完成。先在存档页创建备份，再到模组页安装、更新、停用或卸载。离线时可以导入与当前索引哈希一致的 ZIP。
-5. 除猫叫替换，其他模组需自行安装并启用 UE4SS 和 BaseMod。前置程序不随工坊分发。数字化存储复用校验通过的现有资源。首次安装由工坊内置的解压器读取本机游戏文件并生成补丁，无需安装 Oodle 或 Python。
+5. 除猫叫替换，其他模组需自行安装并启用 UE4SS 和 BaseMod。可在官方 QQ 群下载「行光的 BaseMod 一键安装包」，一次安装两项前置。随附的便利模组可按需勾选。前置程序不随工坊分发。数字化存储复用校验通过的现有资源。首次安装由工坊内置的解压器读取本机游戏文件并生成补丁，无需安装 Oodle 或 Python。
 
 停用或卸载含存档数据的模组可能影响进度。先取空数字仓、处理设备与在制品，保留安装前备份。手动安装的模组通过目录、清单和资源识别，接管时备份已知文件。请先单独保存自行修改的脚本。
 

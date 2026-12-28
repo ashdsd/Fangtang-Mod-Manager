@@ -13,6 +13,7 @@ class Installer(string root,Catalog catalog){
     public bool Found=>Game(root);
     public bool Compatible=>Found&&Match(FileAt("GCMC/Content/Paks/GCMC-Windows.utoc"),catalog.Toc);
     public bool Loader=>Found&&File.Exists(FileAt(UE+"UE4SS.dll"));
+    public string MissingBase=>!Loader?"未检测到 UE4SS，请先安装并启用前置模组":"未检测到已启用的 BaseMod";
     public bool Base{
         get{
             if(!Loader||!File.Exists(FileAt(UE+"Mods/BaseMod/Scripts/main.lua")))return false;
@@ -100,7 +101,10 @@ class Installer(string root,Catalog catalog){
     public void Apply(Mod m,string? archive,bool backup=true,bool pause=false,bool resume=false){
         Idle();
         if(!Found)throw new IOException("请先定位游戏目录");
-        if((archive!=null||resume)&&(!Compatible||m.Base&&!Base))throw new IOException("请检查游戏版本及 BaseMod 安装状态");
+        if(archive!=null||resume){
+            if(m.Base&&!Base)throw new IOException(MissingBase+"。"+BaseHint);
+            if(!Compatible)throw new IOException("当前游戏版本尚未适配，索引适用于 "+catalog.Game+"。");
+        }
         var files=archive==null?new Dictionary<string,byte[]>():Extract(m,archive);
         var rec=Record(m);
         var old=Read<Installed>(rec);
