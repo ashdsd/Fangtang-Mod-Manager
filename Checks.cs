@@ -1,0 +1,73 @@
+using static Core;
+static class Checks {
+    public static async Task Run(string game,string decoder,string log){
+        void Pass(string x)=>File.AppendAllText(log,x+"\n");
+        var dir=Directory.CreateTempSubdirectory("WorkshopTest").FullName;
+        Home=Path.Combine(dir,"Home");Saves=Path.Combine(dir,"SaveGames");
+        var sandbox=Path.Combine(dir,"Game");
+        void Require(bool ok){if(!ok)throw new Exception("断言失败");}
+        try{
+            var cat=await Fetch<Catalog>("Fangtang-Mods","catalog.json");
+            Require(cat.Mods.Length==7);Pass("Signed catalog OK");
+            Write(Under(sandbox,"GCMC.exe"),[]);
+            string basePath="GCMC/Binaries/Win64/ue4ss/";
+            string pak="GCMC/Content/Paks/";
+            Write(Under(sandbox,pak+"GCMC-Windows.utoc"),File.ReadAllBytes(Under(game,pak+"GCMC-Windows.utoc")));
+            var install=new Installer(sandbox,cat,decoder);
+            Require(install.Compatible&&!install.Base);
+            Write(Under(sandbox,basePath+"UE4SS.dll"),[]);
+            Write(Under(sandbox,basePath+"Mods/BaseMod/Scripts/main.lua"),[]);
+            Write(Under(sandbox,basePath+"Mods/BaseMod/enabled.txt"),[]);
+            Require(install.Base);
+            var data=Under(sandbox,pak+"GCMC-Windows.ucas");
+            using(var src=File.OpenRead(Under(game,pak+"GCMC-Windows.ucas")))
+            using(var dst=File.Create(data)){
+                foreach(var (offset,length) in new[]{(356632576,19287),(356651872,1394),(344016896,5170)}){
+                    src.Position=dst.Position=offset;var bytes=new byte[length];src.ReadExactly(bytes);dst.Write(bytes);
+                }
+            }
+            foreach(var m in cat.Mods){
+                var zip=await Download(m.Url,m.Hash,".zip",new Progress<string>());
+                install.Apply(m,zip);
+                Require(install.Check(m).Action(m)=="已安装");
+                var cfg=Under(sandbox,basePath+"BaseMod/BaseMods/"+m.Id+"/Saves/user.sav");
+                Write(cfg,[7]);
+                if(m.Base){
+                    var script=Under(sandbox,basePath+"BaseMod/BaseMods/"+m.Id+"/Scripts/main.lua");
+                    File.Delete(script);Require(install.Check(m).Broken);
+                    install.Apply(m,zip);Require(!install.Check(m).Broken);
+                    Write(Under(sandbox,basePath+"BaseMod/BaseMods/"+m.Id+"/mod.json"),"{\"version\":\"0.0.1\"}"u8.ToArray());
+                    Require(install.Check(m).Action(m)=="更新");install.Apply(m,zip);
+                }
+                if(m.Id=="FangtangMeteorArtifact"){
+                    foreach(var name in new[]{"Artifact","Collection"}){
+                        string rel=pak+"~mods/FangtangMeteor"+name+"_P.ucas";
+                        Require(Match(Under(sandbox,rel),Hash(Under(game,rel))));
+                    }
+                }
+                install.Apply(m,null,true,true);Require(install.Check(m).Paused&&File.Exists(cfg));
+                install.Apply(m,null,true,false,true);Require(install.Check(m).Action(m)=="已安装");
+                if(m.Base){
+                    var meta=Under(sandbox,basePath+"BaseMod/BaseMods/"+m.Id+"/mod.json");
+                    var main=Under(sandbox,basePath+"BaseMod/BaseMods/"+m.Id+"/Scripts/main.lua");
+                    var before=Hash(meta);
+                    using(var locked=File.Open(main,FileMode.Open,FileAccess.Read,FileShare.Read)){
+                        try{install.Apply(m,null);throw new Exception("locked file not detected");}catch(IOException){}
+                    }
+                    Require(Match(meta,before)&&File.Exists(main));
+                }
+                install.Apply(m,null);
+                Require(install.Check(m).Version==null&&File.Exists(cfg));
+                Pass(m.Name+" OK");
+            }
+            Write(Under(Saves,"Test/Slot.sav"),[1]);Write(Under(Saves,"Test/Level.sav"),[2]);
+            Write(Under(Saves,"FangtangMeteor/slot_Test.sav"),[3]);
+            var snap=Snapshot("测试");
+            Write(Under(Saves,"Test/Level.sav"),[4]);Restore(snap);
+            Require(File.ReadAllBytes(Under(Saves,"Test/Level.sav"))[0]==2&&Directory.GetFiles(Backups).Length==2);
+            try{Under(Saves,"../escape");throw new Exception();}catch(IOException){}
+            Pass("Save roundtrip and traversal guard OK");
+        }catch(Exception e){Pass(e.ToString());throw;}
+        finally{Directory.Delete(dir,true);}
+    }
+}
