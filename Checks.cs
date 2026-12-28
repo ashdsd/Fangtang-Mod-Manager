@@ -9,6 +9,9 @@ static class Checks {
         try{
             var cat=await Fetch<Catalog>("Fangtang-Mods","catalog.json");
             Require(cat.Mods.Length==7);Pass("Signed catalog OK");
+            Require(cat.Mods.All(m=>!string.IsNullOrWhiteSpace(m.Description)&&!string.IsNullOrWhiteSpace(m.Usage)));
+            Require(JsonSerializer.Serialize(Cached())==JsonSerializer.Serialize(cat));
+            Pass("Online and cached introductions OK");
             Write(Under(sandbox,"GCMC.exe"),[]);
             string basePath="GCMC/Binaries/Win64/ue4ss/";
             string pak="GCMC/Content/Paks/";

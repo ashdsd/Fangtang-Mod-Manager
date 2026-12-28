@@ -2,14 +2,15 @@
 
 适用于 Windows x64 的《地渊珠宝匠》方糖系列模组与存档管理器。当前索引针对 Steam 1.0.8。
 
-[下载 v0.1.0 公开测试版](https://github.com/ashdsd/Fangtang-Mod-Manager/releases/download/v0.1.0/FangtangWorkshop.exe) · [模组与更新索引](https://github.com/ashdsd/Fangtang-Mods)
+[下载 v0.1.1 公开测试版](https://github.com/ashdsd/Fangtang-Mod-Manager/releases/download/v0.1.1/FangtangWorkshop.exe) · [模组与更新索引](https://github.com/ashdsd/Fangtang-Mods)
 
 ## 使用
 
 1. 将 EXE 放在可写目录并双击打开。无需登录或额外安装 .NET。测试版没有 Windows 代码签名。
 2. 工坊会检查自身更新，检测 Steam 游戏目录、UE4SS 和 BaseMod，并同步模组列表。目录错误时在设置里选择包含 GCMC.exe 的文件夹。
-3. 退出游戏，等 Steam 云同步完成。先在存档页创建备份，再到模组页安装、更新、停用或卸载。离线时可以导入与当前索引哈希一致的 ZIP。
-4. 除猫叫替换，其他模组需自行安装并启用 UE4SS 和 BaseMod。前置程序不随工坊分发。数字化存储复用校验通过的现有资源。首次生成需要在设置中选择有权使用、可信且导出 OodleLZ_Decompress 的 x64 解压库，无需 Python。不要从陌生来源下载 DLL。
+3. 模组管理页的「查看简介」可展开功能介绍、使用步骤和注意事项。启动或点击「检查更新」时从 GitHub 获取签名索引，断网时使用本地缓存或内置版本。
+4. 退出游戏，等 Steam 云同步完成。先在存档页创建备份，再到模组页安装、更新、停用或卸载。离线时可以导入与当前索引哈希一致的 ZIP。
+5. 除猫叫替换，其他模组需自行安装并启用 UE4SS 和 BaseMod。前置程序不随工坊分发。数字化存储复用校验通过的现有资源。首次生成需要在设置中选择有权使用、可信且导出 OodleLZ_Decompress 的 x64 解压库，无需 Python。不要从陌生来源下载 DLL。
 
 停用或卸载含存档数据的模组可能影响进度。先取空数字仓、处理设备与在制品，保留安装前备份。手动安装的模组通过目录、清单和资源识别，接管时备份已知文件。请先单独保存自行修改的脚本。
 
@@ -28,3 +29,4 @@ Windows，.NET 8 或更新 SDK，PowerShell 7。运行 `dotnet publish -c Releas
 `--check 游戏目录 解压库路径 日志文件` 是维护者的集成测试入口，需要本机已安装匹配版数字仓作为比对基准。测试在独立临时目录模拟安装、修复、停用、恢复、卸载及存档读写。关闭游戏后运行。测试未覆盖所有游戏内交互。
 
 管理器源码采用 MIT 许可。模组和第三方程序各自适用其原有许可。
+

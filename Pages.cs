@@ -4,6 +4,23 @@ using Microsoft.Win32;
 using static Core;
 
 partial class Workshop{
+    readonly HashSet<string> expanded=new();
+
+    static UIElement Intro(Mod m){
+        var content=new StackPanel();
+        foreach(var (title,body) in new[]{("功能介绍",m.Description),("如何使用",m.Usage),("注意事项",m.Tip)}){
+            if(string.IsNullOrWhiteSpace(body))continue;
+            var heading=Text(title,13,Blue,true);
+            heading.Margin=new Thickness(0,content.Children.Count==0?0:10,0,2);
+            content.Children.Add(heading);
+            var paragraph=Text(body,14,Ink);
+            paragraph.LineHeight=23;
+            content.Children.Add(paragraph);
+        }
+        var box=Card(content,"#F5F8FE",15);
+        box.Margin=new Thickness(0,12,0,0);
+        return box;
+    }
     void Mods(Installer env){
         var items=cat.Mods.Select(m=>(m,s:env.Check(m))).ToArray();
         var updates=items.Where(x=>x.s.Action(x.m)=="更新").Select(x=>x.m).ToArray();
@@ -47,13 +64,32 @@ partial class Workshop{
             var info=new StackPanel{Margin=new Thickness(0,0,12,0)};
             info.Children.Add(name);info.Children.Add(Text(m.Note,13,Grey));
             var note=(m.Base?"依赖 BaseMod":"独立安装")+(s.Paused?"   ·   已停用":s.Broken?"   ·   文件不完整或已修改":s.Version!=null?"   ·   已安装":"");
-            info.Children.Add(Text(note,12,s.Broken?Amber:s.Version!=null?Green:Grey));
+            var strip=Row();
+            var intro=Intro(m);
+            var toggle=Btn("",()=>{});
+            toggle.Background=ColorOf(Light);toggle.Foreground=ColorOf(Blue);
+            toggle.FontSize=12;toggle.Padding=new Thickness(9,4,9,4);
+            toggle.Margin=new Thickness(0,3,12,0);
+            void Expand(bool show){
+                toggle.Content=show?"收起简介":"查看简介";
+                intro.Visibility=show?Visibility.Visible:Visibility.Collapsed;
+                if(show)expanded.Add(m.Id);else expanded.Remove(m.Id);
+            }
+            Expand(expanded.Contains(m.Id));
+            toggle.Click+=(_,_)=>Expand(!expanded.Contains(m.Id));
+            if(!string.IsNullOrWhiteSpace(m.Description))strip.Children.Add(toggle);
+            strip.Children.Add(Text(note,12,s.Broken?Amber:s.Version!=null?Green:Grey));
+            info.Children.Add(strip);
             var controls=new List<UIElement>();
             if(s.Version!=null)controls.Add(Btn("卸载",()=>Change([m],true)));
             if(s.Version!=null&&!s.Paused&&!s.Broken)controls.Add(Btn("停用",()=>Toggle(m,false)));
             var install=Btn(action=="已安装"?"重新安装":action,()=>{if(s.Paused)Toggle(m,true);else Change([m]);},action!="已安装");
             install.IsEnabled=env.Compatible&&(!m.Base||env.Base);
-            controls.Add(install);body.Children.Add(Card(Split(info,controls.ToArray())));
+            controls.Add(install);
+            var panel=new StackPanel();
+            panel.Children.Add(Split(info,controls.ToArray()));
+            panel.Children.Add(intro);
+            body.Children.Add(Card(panel));
         }
         if(count==0)body.Children.Add(Card(Label("暂无符合条件的模组","可切换到「全部」查看完整列表。")));
     }

@@ -8,12 +8,13 @@ using System.Net.Http;
 using System.Reflection;
 using Microsoft.Win32;
 
-record Mod(string Id,string Name,string Note,string Version,bool Base,string[] Packs,string Hash,string Url);
+record Mod(string Id,string Name,string Note,string Version,bool Base,string[] Packs,string Hash,string Url,
+    string Description="",string Usage="",string Tip="");
 record Catalog(int Revision,string Game,string Toc,Mod[] Mods);
 record Update(string Version,string Hash,string Url);
 record Prefs(string Game="",string Oodle="");
 static class Core {
-    public const string Version="0.1.0";
+    public const string Version="0.1.1";
     public static readonly string Local=Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
     public static string Home=Path.Combine(Local,"FangtangWorkshop");
     public static string Saves=Path.Combine(Local,"GCMC","Saved","SaveGames");
@@ -62,12 +63,16 @@ static class Core {
         var a=Get(url,1048576);var b=Get(url+".sig",1024);
         await Task.WhenAll(a,b);
         var item=Signed<T>(a.Result,b.Result);
+        if(item is Catalog incoming && incoming.Revision<Cached().Revision)return item;
         Write(Path.Combine(Cache,name),a.Result);Write(Path.Combine(Cache,name+".sig"),b.Result);
         return item;
     }
     public static Catalog Cached(){
         var p=Path.Combine(Cache,"catalog.json");
-        try{return Signed<Catalog>(File.ReadAllBytes(p),File.ReadAllBytes(p+".sig"));}catch{return Builtin;}
+        try{
+            var cached=Signed<Catalog>(File.ReadAllBytes(p),File.ReadAllBytes(p+".sig"));
+            return cached.Revision>=Builtin.Revision?cached:Builtin;
+        }catch{return Builtin;}
     }
     public static async Task<string> Download(string url,string hash,string ext,IProgress<string> progress){
         if(!Regex.IsMatch(hash,"^[0-9a-fA-F]{64}$")||!url.StartsWith("https://github.com/ashdsd/Fangtang-")) throw new IOException("无效发布源");
