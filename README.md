@@ -2,7 +2,7 @@
 
 适用于 Windows x64 的《地渊珠宝匠》方糖系列模组与存档管理器。当前索引针对 Steam 1.0.8。
 
-[下载 v0.1.3 公开测试版](https://github.com/ashdsd/Fangtang-Mod-Manager/releases/download/v0.1.3/FangtangWorkshop.exe) · [模组与更新索引](https://github.com/ashdsd/Fangtang-Mods)
+[下载 v0.1.4 公开测试版](https://github.com/ashdsd/Fangtang-Mod-Manager/releases/download/v0.1.4/FangtangWorkshop.exe) · [模组与更新索引](https://github.com/ashdsd/Fangtang-Mods)
 
 ## 使用
 

@@ -1,6 +1,7 @@
 using static Core;
 
-record Installed(string Version,Dictionary<string,string> Files);
+record Installed(string Version,Dictionary<string,string> Files,
+    string? Toc=null,string? ArchiveHash=null,string? PausedToc=null);
 record Status(string? Version,bool Broken=false,bool Paused=false){
     public string Action(Mod m)=>Paused?"启用":Version==null?"安装":Broken?"修复":System.Version.TryParse(Version,out var v)&&v<new System.Version(m.Version)?"更新":"已安装";
 }
@@ -98,6 +99,17 @@ class Installer(string root,Catalog catalog){
            throw new IOException("安装包不完整或版本不匹配");
         return files;
     }
+    // An older record or an adopted manual install has no proven archive identity.
+    public bool NeedsArchive(Mod m){
+        var rec=Record(m);
+        var saved=Read<Installed>(rec+".paused")??throw new IOException("停用记录不可读");
+        var original=Read<Installed>(rec);
+        return saved.Version!=m.Version || saved.ArchiveHash!=m.Hash ||
+            saved.Toc!=catalog.Toc || !string.Equals(saved.PausedToc,catalog.Toc,StringComparison.OrdinalIgnoreCase) ||
+            original?.Version!=m.Version || original.ArchiveHash!=m.Hash || original.Toc!=catalog.Toc ||
+            saved.Files.Count==0 || saved.Files.Count!=original.Files.Count ||
+            saved.Files.Any(pair=>!original.Files.TryGetValue(pair.Key,out var hash)||hash!=pair.Value);
+    }
     public void Apply(Mod m,string? archive,bool backup=true,bool pause=false,bool resume=false){
         Idle();
         if(!Found)throw new IOException("请先定位游戏目录");
@@ -105,16 +117,26 @@ class Installer(string root,Catalog catalog){
             if(m.Base&&!Base)throw new IOException(MissingBase+"。"+BaseHint);
             if(!Compatible)throw new IOException("当前游戏版本尚未适配，索引适用于 "+catalog.Game+"。");
         }
-        var files=archive==null?new Dictionary<string,byte[]>():Extract(m,archive);
+        if(resume&&pause)throw new IOException("不能同时启用和停用");
+        var rebuild=resume&&NeedsArchive(m);
+        if(rebuild&&archive==null)throw new IOException("停用版本或来源已变化，请使用当前索引的安装包重新启用");
+        if(resume&&!rebuild)archive=null;
+        var files=archive==null?new Dictionary<string,byte[]>(StringComparer.OrdinalIgnoreCase):Extract(m,archive);
         var rec=Record(m);
         var old=Read<Installed>(rec);
         string paused=rec+".paused",store=rec+".payload";
+        if(archive!=null&&!resume&&File.Exists(paused))throw new IOException("请先启用已停用的模组");
         if(resume){
             var saved=Read<Installed>(paused)??throw new IOException("未找到停用记录");
-            foreach(var (key,hash) in saved.Files){
-                if(!Allowed(m,key)||File.Exists(FileAt(key))||!Match(Under(store,key),hash))throw new IOException("停用文件冲突或已损坏");
-                files.Add(key,File.ReadAllBytes(Under(store,key)));
+            if(!rebuild){
+                foreach(var (key,hash) in saved.Files){
+                    if(!Allowed(m,key))throw new IOException("停用文件路径不匹配");
+                    var bytes=File.ReadAllBytes(Under(store,key));
+                    if(Digest(bytes)!=hash)throw new IOException("停用文件已损坏");
+                    files.Add(key,bytes);
+                }
             }
+            if(files.Keys.Any(key=>File.Exists(FileAt(key))))throw new IOException("启用文件冲突，已保留停用副本");
         }
         if(!resume&&!pause&&archive==null&&Check(m).Paused){
             File.Move(paused,paused+"."+Guid.NewGuid()+".removed");
@@ -130,13 +152,25 @@ class Installer(string root,Catalog catalog){
                 foreach(var path in Known.Paths.GetValueOrDefault(m.Id,[]))owned.Add(Folder(m)+path);
             }
         }
-        var changes=owned.Concat(files.Keys).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        // No deletion of old or unrelated paths when activating a paused package.
+        var changes=(resume?files.Keys.AsEnumerable():owned.Concat(files.Keys)).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
         var dir=Path.Combine(Home,"Rollback",DateTime.Now.ToString("yyyyMMdd-HHmmss-fff")+"-"+m.Id+"-"+Guid.NewGuid().ToString("N")[..6]);
         Directory.CreateDirectory(dir);
         foreach(var rel in changes){
             var f=FileAt(rel);var dest=Under(dir,rel);
             if(!File.Exists(f))continue;
             Directory.CreateDirectory(Path.GetDirectoryName(dest)!);File.Copy(f,dest);
+        }
+        if(rebuild){
+            // Preserve the old payload independently of the next pause cycle.
+            var prior=Path.Combine(dir,"Paused");
+            Write(Under(prior,"record.json"),File.ReadAllBytes(paused));
+            if(File.Exists(rec))Write(Under(prior,"installed.json"),File.ReadAllBytes(rec));
+            if(Directory.Exists(store)){
+                var options=new EnumerationOptions{RecurseSubdirectories=true,AttributesToSkip=FileAttributes.ReparsePoint,IgnoreInaccessible=false};
+                foreach(var path in Directory.EnumerateFiles(store,"*",options))
+                    Write(Under(Path.Combine(prior,"payload"),Path.GetRelativePath(store,path)),File.ReadAllBytes(path));
+            }
         }
         if(backup&&Directory.Exists(Saves)&&Directory.EnumerateFileSystemEntries(Saves).Any())Snapshot(m.Name+"变更前");
         Idle();
@@ -146,26 +180,41 @@ class Installer(string root,Catalog catalog){
                 var src=Under(dir,rel);
                 if(!File.Exists(src))continue;
                 Write(Under(store,rel),File.ReadAllBytes(src));
-                hashes.Add(rel,Hash(src));
+                hashes.Add(rel,Hash(src).ToLowerInvariant());
             }
-            Write(paused,JsonSerializer.SerializeToUtf8Bytes(new Installed(Check(m).Version!,hashes)));
+            var toc=FileAt("GCMC/Content/Paks/GCMC-Windows.utoc");
+            var actual=File.Exists(toc)?Hash(toc):null;
+            var status=Check(m);
+            var source=status.Broken||old?.Version!=status.Version?null:old;
+            Write(paused,JsonSerializer.SerializeToUtf8Bytes(new Installed(status.Version!,hashes,
+                source?.Toc,source?.ArchiveHash,actual)));
         }
+        var previous=rebuild&&File.Exists(rec)?File.ReadAllBytes(rec):null;
+        var wroteRecord=false;
         var done=new Stack<string>();
         try{
+            if(resume&&!Compatible)throw new IOException("游戏版本已变化，启用中止");
             foreach(var rel in changes){
                 var f=FileAt(rel);
+                if(resume&&File.Exists(f))throw new IOException("启用文件冲突");
                 if(!files.ContainsKey(rel)&&!File.Exists(f))continue;
                 if(files.TryGetValue(rel,out var bytes)){
                     Write(f,bytes);done.Push(rel);
                     if(!Match(f,Digest(bytes)))throw new IOException("写入校验失败");
                 }else {File.Delete(f);done.Push(rel);}
             }
+            if(pause)return;
+            if(archive!=null){
+                Write(rec,JsonSerializer.SerializeToUtf8Bytes(new Installed(m.Version,
+                    files.ToDictionary(x=>x.Key,x=>Digest(x.Value)),catalog.Toc,m.Hash)));
+                wroteRecord=true;
+            }else if(!resume)File.Delete(rec);
             if(resume)File.Delete(paused);
-            else if(pause)return;
-            else if(archive==null)File.Delete(rec);
-            else Write(rec,JsonSerializer.SerializeToUtf8Bytes(new Installed(m.Version,files.ToDictionary(x=>x.Key,x=>Digest(x.Value)))));
         }catch(Exception ex){
             var failed=false;
+            if(rebuild&&wroteRecord){
+                try{if(previous==null)File.Delete(rec);else Write(rec,previous);}catch{failed=true;}
+            }
             if(pause)File.Delete(paused);
             foreach(var rel in done){
                 try{

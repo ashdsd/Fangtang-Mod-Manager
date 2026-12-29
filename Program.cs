@@ -3,6 +3,9 @@ using static Core;
 class Program{
     [STAThread] static int Main(string[] args){
         try{
+            if(args.Length==4&&args[0]=="--check-offline"){
+                Checks.Run(args[1],args[2],args[3]).GetAwaiter().GetResult();return 0;
+            }
             if(args.Length==3&&args[0]=="--check"){
                 Checks.Run(args[1],args[2]).GetAwaiter().GetResult();return 0;
             }
@@ -24,7 +27,7 @@ class Program{
             app.DispatcherUnhandledException+=(_,e)=>{MessageBox.Show(e.Exception.Message,"方糖工坊");e.Handled=true;};
             return app.Run(new Workshop());
         }catch(Exception e){
-            if(args.Length==0||args[0]!="--check"&&args[0]!="--preview")MessageBox.Show(e.Message,"方糖工坊");
+            if(args.Length==0||args[0]!="--check"&&args[0]!="--check-offline"&&args[0]!="--preview")MessageBox.Show(e.Message,"方糖工坊");
             if(args.Length>1&&args[0]=="--preview")File.WriteAllText(args[1]+"/error.txt",e.ToString());return 1;
         }
     }

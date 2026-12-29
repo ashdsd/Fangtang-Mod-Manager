@@ -14,7 +14,7 @@ record Catalog(int Revision,string Game,string Toc,Mod[] Mods);
 record Update(string Version,string Hash,string Url);
 record Prefs(string Game="");
 static class Core {
-    public const string Version="0.1.3";
+    public const string Version="0.1.4";
     public const string BaseHint="可在官方 QQ 群下载「行光的 BaseMod 一键安装包」，一次安装 UE4SS 和 BaseMod。";
     public static readonly string Local=Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
     public static string Home=Path.Combine(Local,"FangtangWorkshop");

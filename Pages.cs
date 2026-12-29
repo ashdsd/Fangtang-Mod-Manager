@@ -101,7 +101,16 @@ partial class Workshop{
         var env=Env;
         var title=(on?"启用":"停用")+m.Name;
         if(!on&&!Ask(title+"？\n程序会备份存档，将模组文件保存在工坊本地目录。停用涉及存档的模组后，请勿加载依赖它的进度。"))return;
-        Job(title,_=>{env.Apply(m,null,true,!on,on);return Task.CompletedTask;});
+        Job(title,async progress=>{
+            Idle();
+            string? archive=null;
+            if(on&&env.NeedsArchive(m)){
+                if(!env.Compatible)throw new IOException("游戏版本未适配，已保留停用副本");
+                progress.Report("停用版本或来源已变化，正在验证当前安装包");
+                archive=await Download(m.Url,m.Hash,".zip",progress);
+            }
+            env.Apply(m,archive,true,!on,on);
+        });
     }
     void Change(Mod[] mods,bool remove=false,string? local=null){
         if(mods.Length==0)return;
